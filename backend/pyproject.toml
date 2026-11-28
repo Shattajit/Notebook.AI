@@ -57,6 +57,7 @@ ignore = ["B008"]  # FastAPI uses File(...)/Depends(...) as parameter defaults
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S107", "S608", "E501"]
+"scripts/**" = ["E501"]
 
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]

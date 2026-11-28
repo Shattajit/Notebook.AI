@@ -5,6 +5,7 @@ import uuid
 from collections.abc import AsyncIterator
 from typing import Any
 
+import anyio
 from fastapi import APIRouter, Request, Response, status
 from fastapi.responses import StreamingResponse
 
@@ -90,7 +91,8 @@ async def send_message(
             async for event, data in events:
                 yield _sse(event, data)
         finally:
-            await events.aclose()  # runs the generator's cleanup if the client went away
+            with anyio.CancelScope(shield=True):  # still runs when the client has gone away
+                await events.aclose()
 
     return StreamingResponse(
         stream(),

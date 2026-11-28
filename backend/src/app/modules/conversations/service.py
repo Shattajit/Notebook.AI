@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from typing import Any
 
+import anyio
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -389,10 +390,13 @@ async def run_turn(
         yield "message.error", {"code": "internal_error", "message": GENERIC_ERROR}
     finally:
         if not finished:  # client disconnected or task cancelled mid-stream
-            await _finish_message(
-                factory,
-                turn.assistant_message_id,
-                status=MessageStatus.FAILED,
-                content="".join(parts),
-                error=INTERRUPTED,
-            )
+            # Starlette cancels this task on disconnect and anyio cancellation is level-triggered:
+            # without a shield every await below would be cancelled again and never complete.
+            with anyio.CancelScope(shield=True):
+                await _finish_message(
+                    factory,
+                    turn.assistant_message_id,
+                    status=MessageStatus.FAILED,
+                    content="".join(parts),
+                    error=INTERRUPTED,
+                )

@@ -1,26 +1,111 @@
 @import "tailwindcss";
 
+/* Class-based dark mode: <html class="dark"> (set before paint by the inline script in layout). */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #faf9f7;
+  --surface: #ffffff;
+  --surface-2: #f3f1ed;
+  --border: #e6e2db;
+  --fg: #1b1a17;
+  --muted: #6d6a62;
+  --accent: #3b4fd8;
+  --accent-fg: #ffffff;
+  --accent-soft: #e8ebfc;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --success: #17794a;
+  --success-soft: #e3f5ec;
+  --warn: #9a5b00;
+  --warn-soft: #fff1d6;
+  --highlight: #fff3b0;
+}
+
+.dark {
+  --bg: #121211;
+  --surface: #1b1a18;
+  --surface-2: #252320;
+  --border: #34312c;
+  --fg: #efece6;
+  --muted: #a39f95;
+  --accent: #8e9cff;
+  --accent-fg: #0f1233;
+  --accent-soft: #232846;
+  --danger: #ff8a7a;
+  --danger-soft: #3a1f1c;
+  --success: #62d49b;
+  --success-soft: #16301f;
+  --warn: #f1b95c;
+  --warn-soft: #382a10;
+  --highlight: #4a4210;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-highlight: var(--highlight);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 37%, var(--surface-2) 63%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

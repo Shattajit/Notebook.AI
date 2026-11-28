@@ -7,6 +7,7 @@ RUN uv sync --frozen --no-dev --extra ml --no-install-project
 COPY src ./src
 COPY migrations ./migrations
 COPY alembic.ini ./
+COPY scripts ./scripts
 ENV PYTHONPATH=/app/src \
     PATH="/app/.venv/bin:$PATH" \
     HF_HOME=/home/app/.cache/huggingface \

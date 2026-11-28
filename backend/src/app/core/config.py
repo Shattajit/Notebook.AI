@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     password_max_length: int = 128
     auth_rate_limit_attempts: int = 10
     auth_rate_limit_window_seconds: int = 60
+    # Only enable when the API is reachable exclusively through a trusted reverse proxy;
+    # otherwise clients could spoof X-Forwarded-For to dodge the rate limit.
+    trust_forwarded_for: bool = False
 
     # --- uploads / storage ---
     storage_path: Path = Path("./storage")
@@ -75,7 +78,9 @@ class Settings(BaseSettings):
     retrieval_top_k: int = 5
     retrieval_candidates: int = 20
     retrieval_rrf_k: int = 60
-    retrieval_min_similarity: float = 0.35
+    # Calibrated for bge-small-en-v1.5 (scripts/measure_similarity.py): unrelated ~0.32-0.43,
+    # generic "summarize" prompts ~0.45-0.47, specific on-topic questions ~0.7-0.9.
+    retrieval_min_similarity: float = 0.40
     context_max_tokens: int = 2200
 
     # --- LLM ---

@@ -22,6 +22,8 @@ x-backend: &backend
     LLM_MODEL: ${LLM_MODEL:-llama3.2:3b}
     EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
     EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-384}
+    TRUST_FORWARDED_FOR: "true" # the API is reached through the Next.js proxy
+    AUTH_RATE_LIMIT_ATTEMPTS: ${AUTH_RATE_LIMIT_ATTEMPTS:-10}
   volumes:
     - ${SECRETS_DIR:?set SECRETS_DIR to the folder holding secrets.json and db_password}:/run/secrets:ro
     - storage:/data/storage
@@ -72,6 +74,19 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
     mem_limit: 1536m
+
+  # Optional: the whole stack in Docker (`docker compose --profile full up -d --build`).
+  # For daily development `npm run dev` on the host is lighter on memory.
+  frontend:
+    profiles: ["full"]
+    build:
+      context: ./frontend
+      args:
+        BACKEND_INTERNAL_URL: http://api:8000
+    ports: ["3000:3000"]
+    depends_on:
+      - api
+    mem_limit: 512m
 
 volumes:
   pgdata:

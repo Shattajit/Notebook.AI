@@ -33,8 +33,17 @@ async def current_user(request: Request, session: SessionDep, settings: Settings
 CurrentUser = Annotated[User, Depends(current_user)]
 
 
+def client_ip(request: Request, trust_forwarded_for: bool) -> str:
+    if trust_forwarded_for:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        first = forwarded.split(",")[-1].strip()  # appended by our proxy, not client-controlled
+        if first:
+            return first
+    return request.client.host if request.client else "unknown"
+
+
 def auth_rate_limit(request: Request) -> None:
-    host = request.client.host if request.client else "unknown"
+    host = client_ip(request, request.app.state.settings.trust_forwarded_for)
     wait = request.app.state.auth_rate_limiter.check(f"{request.url.path}:{host}")
     if wait is not None:
         raise RateLimitedError(

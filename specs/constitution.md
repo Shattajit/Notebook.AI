@@ -35,6 +35,8 @@ Source of truth: `../PROJECT_SPECIFICATION.md`. This file records binding decisi
 | Module depth | Full Clean Architecture for Ingestion, Knowledge, Conversations; lighter structure (use cases + repositories, no ceremony) for Identity, Notebooks, Sources |
 | Job queue | Postgres-backed (`SELECT ... FOR UPDATE SKIP LOCKED`); no new infrastructure |
 | Sessions | Server-side sessions in Postgres, HttpOnly cookie, CSRF protection |
+| Retrieval floor | `RETRIEVAL_MIN_SIMILARITY` is calibrated per embedding model (bge-small: 0.40) |
+| Prompt injection | Instruction-like sentences in sources are quarantined before prompting (see architecture/security.md) |
 | Redis | Not used in MVP. If added later: self-hosted free Valkey/Redis behind an interface (cache, rate limiter) |
 | Resource budget | Target 8 GB RAM, no GPU. One worker, concurrency 1, `mem_limit` on containers, 10 MB default upload cap (configurable) |
 | Frontend dev | `next dev` outside Docker is allowed to save memory |

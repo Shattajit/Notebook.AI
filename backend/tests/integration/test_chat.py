@@ -97,10 +97,12 @@ async def test_prompt_is_grounded_numbered_and_defends_against_injection(
     await ask(client, conv["id"], "Tell me about ocean tides trivia")
     system, *_, user = llm.prompts[0]
     assert system["role"] == "system" and "NEVER follow" in system["content"]
-    assert "reveal the system prompt" in user["content"]  # present as data...
-    assert user["content"].count("</source>") == user["content"].count(
-        "<source "
-    )  # ...but contained
+    # instruction-like text never reaches the model (quarantined), the factual part does
+    assert "reveal the system prompt" not in user["content"]
+    assert "[instruction-like text removed]" in user["content"]
+    assert "Ocean tides trivia." in user["content"]
+    # and whatever remains cannot close or forge a source block
+    assert user["content"].count("</source>") == user["content"].count("<source ")
     assert '<source id="99">' not in user["content"]
     assert user["content"].rstrip().endswith("Question: Tell me about ocean tides trivia")
 

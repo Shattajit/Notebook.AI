@@ -160,3 +160,44 @@ async def test_auth_endpoints_are_rate_limited(clean_db, settings, embedder, llm
             assert codes[3:] == [429, 429]
             r = await c.post(f"{API}/auth/login", json={"email": "x@y.co", "password": "p"})
             assert int(r.headers["Retry-After"]) >= 1
+
+
+async def test_rate_limit_is_per_client_when_behind_a_trusted_proxy(
+    clean_db, settings, embedder, llm
+):
+    cfg = settings.model_copy(update={"auth_rate_limit_attempts": 2, "trust_forwarded_for": True})
+    app = create_app(cfg, load_secrets(cfg), embedder=embedder, llm=llm)
+    body = {"email": "x@y.co", "password": "p"}
+    async with app.router.lifespan_context(app):
+        async with await make_client(app) as c:
+            for _ in range(2):
+                r = await c.post(
+                    f"{API}/auth/login", json=body, headers={"X-Forwarded-For": "1.1.1.1"}
+                )
+                assert r.status_code == 401
+            blocked = await c.post(
+                f"{API}/auth/login", json=body, headers={"X-Forwarded-For": "1.1.1.1"}
+            )
+            other = await c.post(
+                f"{API}/auth/login", json=body, headers={"X-Forwarded-For": "2.2.2.2"}
+            )
+            assert blocked.status_code == 429 and other.status_code == 401
+
+
+async def test_forwarded_header_is_ignored_unless_proxy_is_trusted(
+    clean_db, settings, embedder, llm
+):
+    cfg = settings.model_copy(update={"auth_rate_limit_attempts": 2, "trust_forwarded_for": False})
+    app = create_app(cfg, load_secrets(cfg), embedder=embedder, llm=llm)
+    body = {"email": "x@y.co", "password": "p"}
+    async with app.router.lifespan_context(app):
+        async with await make_client(app) as c:
+            codes = [
+                (
+                    await c.post(
+                        f"{API}/auth/login", json=body, headers={"X-Forwarded-For": f"9.9.9.{i}"}
+                    )
+                ).status_code
+                for i in range(4)
+            ]
+            assert codes == [401, 401, 429, 429]  # spoofed addresses do not reset the limit
