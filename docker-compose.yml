@@ -1,0 +1,36 @@
+# Local development. Secrets are NOT stored here: create a JSON file outside the repo
+# (see backend/secrets.example.json) and point SECRETS_DIR at its folder, e.g.
+#   SECRETS_DIR=C:/Users/you/.notebook-ai docker compose up
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: notebook_ai
+      POSTGRES_USER: notebook_ai
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ${SECRETS_DIR:?set SECRETS_DIR to the folder holding secrets.json and db_password}:/run/secrets:ro
+    ports: ["5432:5432"]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notebook_ai -d notebook_ai"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      DB_HOST: db
+      CORS_ORIGINS: '["http://localhost:3000"]'
+      SECRETS_FILE: /run/secrets/secrets.json
+    volumes:
+      - ${SECRETS_DIR}:/run/secrets:ro
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+    mem_limit: 512m
+
+volumes:
+  pgdata:
