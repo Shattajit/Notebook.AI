@@ -1,32 +1,47 @@
-"""Needs a running PostgreSQL with pgvector (see docker-compose.yml)."""
+"""Database-level checks: extension, schema constraints and the startup dimension guard."""
 
 import pytest
-from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
-from app.bootstrap.app_factory import create_app
-from app.core.config import Settings, database_url, load_secrets
-from app.shared.infrastructure.database import create_engine
+from app.core.config import load_secrets
+from app.modules.knowledge.schema_check import (
+    EmbeddingSchemaMismatchError,
+    assert_vector_dimension,
+)
 
-pytestmark = pytest.mark.integration
-
-
-async def test_pgvector_extension_is_installed():
-    settings = Settings()
-    engine = create_engine(database_url(settings, load_secrets(settings)))
-    try:
-        async with engine.connect() as conn:
-            result = await conn.execute(text("SELECT 1 FROM pg_extension WHERE extname = 'vector'"))
-            assert result.scalar() == 1
-    finally:
-        await engine.dispose()
+API = "/api/v1"
 
 
-async def test_ready_endpoint_reports_database_up():
-    settings = Settings()
-    app = create_app(settings)
-    async with app.router.lifespan_context(app):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
-            response = await client.get("/api/v1/health/ready")
+async def test_pgvector_extension_is_installed(clean_db):
+    async with clean_db.connect() as conn:
+        assert await conn.scalar(text("SELECT 1 FROM pg_extension WHERE extname = 'vector'")) == 1
+
+
+async def test_ready_endpoint_reports_database_up(client):
+    response = await client.get(f"{API}/health/ready")
     assert response.status_code == 200
     assert response.json() == {"status": "ok", "database": "up"}
+
+
+async def test_expected_indexes_exist(clean_db):
+    async with clean_db.connect() as conn:
+        names = {
+            r[0]
+            for r in await conn.execute(
+                text("SELECT indexname FROM pg_indexes WHERE tablename = 'document_chunks'")
+            )
+        }
+    assert {"ix_chunks_embedding_hnsw", "ix_chunks_content_tsv"} <= names
+
+
+async def test_dimension_guard_passes_when_matching(clean_db):
+    await assert_vector_dimension(clean_db, 384)
+
+
+async def test_dimension_guard_fails_fast_on_mismatch(clean_db):
+    with pytest.raises(EmbeddingSchemaMismatchError, match="re-index"):
+        await assert_vector_dimension(clean_db, 768)
+
+
+async def test_secrets_loader_reads_the_configured_file(base_settings):
+    assert load_secrets(base_settings).db_password.get_secret_value()

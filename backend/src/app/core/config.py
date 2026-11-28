@@ -37,6 +37,63 @@ class Settings(BaseSettings):
 
     secrets_file: Path | None = None
 
+    # --- auth / sessions ---
+    session_ttl_hours: int = 168
+    session_cookie_name: str = "nb_session"
+    csrf_cookie_name: str = "nb_csrf"
+    csrf_header_name: str = "X-CSRF-Token"
+    cookie_secure: bool = False
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    password_min_length: int = 8
+    password_max_length: int = 128
+    auth_rate_limit_attempts: int = 10
+    auth_rate_limit_window_seconds: int = 60
+
+    # --- uploads / storage ---
+    storage_path: Path = Path("./storage")
+    max_upload_bytes: int = 10 * 1024 * 1024
+    max_uncompressed_bytes: int = 100 * 1024 * 1024
+    allowed_extensions: list[str] = Field(default_factory=lambda: ["pdf", "docx", "txt", "md"])
+    max_pdf_pages: int = 500
+
+    # --- ingestion ---
+    chunk_max_tokens: int = 300
+    chunk_overlap_tokens: int = 40
+    embedding_batch_size: int = 16
+    worker_poll_seconds: float = 2.0
+    job_max_attempts: int = 3
+    job_retry_backoff_seconds: int = 15
+    job_lock_timeout_seconds: int = 600
+
+    # --- embeddings (model + dimension must match the DB vector column) ---
+    embedding_provider: str = "sentence_transformers"
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_dimensions: int = 384
+    embedding_query_prefix: str = "Represent this sentence for searching relevant passages: "
+
+    # --- retrieval ---
+    retrieval_top_k: int = 5
+    retrieval_candidates: int = 20
+    retrieval_rrf_k: int = 60
+    retrieval_min_similarity: float = 0.35
+    context_max_tokens: int = 2200
+
+    # --- LLM ---
+    llm_provider: str = "ollama"
+    llm_model: str = "llama3.2:3b"
+    ollama_base_url: str = "http://localhost:11434"
+    llm_num_ctx: int = 4096
+    llm_temperature: float = 0.2
+    llm_timeout_seconds: float = 300.0
+    llm_keep_alive: str = "10m"
+
+    # --- conversations ---
+    history_messages: int = 6
+    max_question_chars: int = 2000
+    insufficient_answer: str = (
+        "I couldn't find enough information about that in the sources in this notebook."
+    )
+
 
 class Secrets(BaseModel):
     db_password: SecretStr

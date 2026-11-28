@@ -1,0 +1,27 @@
+{
+  "notebooks": {
+    "science": {
+      "photosynthesis.txt": "Photosynthesis converts light energy into chemical energy. Plants absorb carbon dioxide and water, and chlorophyll in the leaves captures sunlight. The process releases oxygen as a by-product and produces glucose that fuels growth.",
+      "plate_tectonics.txt": "Plate tectonics describes the slow movement of the lithospheric plates of Earth. Earthquakes occur along fault lines where plates collide or slide past each other. Mountain ranges such as the Himalayas formed from continental collision.",
+      "black_holes.txt": "A black hole is a region of spacetime where gravity is so strong that nothing, not even light, can escape. The event horizon marks the boundary of no return. Stellar black holes form when massive stars collapse at the end of their lives."
+    },
+    "cooking": {
+      "sourdough.txt": "Sourdough bread relies on a fermented starter of flour and water. Wild yeast and bacteria make the dough rise slowly and give it a tangy flavour. Bake the loaf in a very hot oven for a crisp crust.",
+      "pasta.txt": "Fresh pasta dough is made from flour and eggs, kneaded until smooth. Boil the pasta in salted water for only a few minutes. A simple tomato sauce with garlic and basil pairs well with spaghetti."
+    }
+  },
+  "answerable": [
+    {"notebook": "science", "question": "How do plants make oxygen and glucose from sunlight?", "expected_doc": "photosynthesis.txt"},
+    {"notebook": "science", "question": "What causes earthquakes along fault lines?", "expected_doc": "plate_tectonics.txt"},
+    {"notebook": "science", "question": "Why does light never escape a black hole event horizon?", "expected_doc": "black_holes.txt"},
+    {"notebook": "science", "question": "How did the Himalayas mountain range form?", "expected_doc": "plate_tectonics.txt"},
+    {"notebook": "cooking", "question": "How does a sourdough starter make bread rise?", "expected_doc": "sourdough.txt"},
+    {"notebook": "cooking", "question": "How long should fresh pasta boil in salted water?", "expected_doc": "pasta.txt"}
+  ],
+  "unanswerable": [
+    {"notebook": "science", "question": "What is the quarterly revenue forecast for the sales department?"},
+    {"notebook": "cooking", "question": "Explain black hole event horizons and gravity"},
+    {"notebook": "science", "question": "Which tomato sauce goes well with spaghetti?"}
+  ],
+  "thresholds": {"recall_at_3": 1.0, "precision_at_1": 0.83, "citation_validity": 1.0}
+}

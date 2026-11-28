@@ -1,6 +1,32 @@
-# Local development. Secrets are NOT stored here: create a JSON file outside the repo
-# (see backend/secrets.example.json) and point SECRETS_DIR at its folder, e.g.
-#   SECRETS_DIR=C:/Users/you/.notebook-ai docker compose up
+# Local development stack: PostgreSQL+pgvector, Ollama, migrations, API and worker.
+#
+# Secrets are NOT stored in this repo. Create a folder outside it containing:
+#   secrets.json  (shape: backend/secrets.example.json)
+#   db_password   (plain text, same value as secrets.json "db_password")
+# and point SECRETS_DIR at it (e.g. in a git-ignored .env next to this file).
+#
+#   docker compose up -d --build
+#   docker compose exec ollama ollama pull llama3.2:3b     # first run only
+#
+# The frontend runs on the host: cd frontend && npm run dev
+name: notebook-ai
+
+x-backend: &backend
+  build: ./backend
+  environment: &backend-env
+    DB_HOST: db
+    CORS_ORIGINS: '["http://localhost:3000"]'
+    SECRETS_FILE: /run/secrets/secrets.json
+    STORAGE_PATH: /data/storage
+    OLLAMA_BASE_URL: http://ollama:11434
+    LLM_MODEL: ${LLM_MODEL:-llama3.2:3b}
+    EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+    EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-384}
+  volumes:
+    - ${SECRETS_DIR:?set SECRETS_DIR to the folder holding secrets.json and db_password}:/run/secrets:ro
+    - storage:/data/storage
+    - hf_cache:/home/app/.cache/huggingface
+
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -10,7 +36,7 @@ services:
       POSTGRES_PASSWORD_FILE: /run/secrets/db_password
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ${SECRETS_DIR:?set SECRETS_DIR to the folder holding secrets.json and db_password}:/run/secrets:ro
+      - ${SECRETS_DIR}:/run/secrets:ro
     ports: ["5432:5432"]
     mem_limit: 512m
     healthcheck:
@@ -19,18 +45,36 @@ services:
       timeout: 3s
       retries: 10
 
-  api:
-    build: ./backend
-    environment:
-      DB_HOST: db
-      CORS_ORIGINS: '["http://localhost:3000"]'
-      SECRETS_FILE: /run/secrets/secrets.json
+  ollama:
+    image: ollama/ollama:latest
     volumes:
-      - ${SECRETS_DIR}:/run/secrets:ro
-    ports: ["8000:8000"]
+      - ollama_data:/root/.ollama
+    ports: ["11434:11434"]
+    mem_limit: 4g
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
     depends_on:
       db: { condition: service_healthy }
-    mem_limit: 512m
+    restart: "no"
+
+  api:
+    <<: *backend
+    ports: ["8000:8000"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    mem_limit: 1536m
+
+  worker:
+    <<: *backend
+    command: ["python", "-m", "app.worker.main"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    mem_limit: 1536m
 
 volumes:
   pgdata:
+  ollama_data:
+  storage:
+  hf_cache:

@@ -7,6 +7,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.config import database_url, get_settings, load_secrets
 from app.shared.infrastructure.database import Base
+from app.shared.infrastructure.registry import import_all_models
+
+import_all_models()
 
 target_metadata = Base.metadata
 

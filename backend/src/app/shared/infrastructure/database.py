@@ -16,7 +16,13 @@ from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
-    """Declarative base for all ORM models."""
+    """Declarative base for all ORM models.
+
+    ``eager_defaults`` loads server-generated values (timestamps) in the same statement via
+    RETURNING, so async code never triggers an implicit lazy load after INSERT/UPDATE.
+    """
+
+    __mapper_args__ = {"eager_defaults": True}  # noqa: RUF012
 
 
 def create_engine(url: URL) -> AsyncEngine:
