@@ -6,7 +6,7 @@ from app.core.config import MissingSecretError, Settings, database_url, load_sec
 
 
 def test_secrets_from_env_only():
-    s = load_secrets(Settings(), env={"DB_PASSWORD": "a", "SESSION_SECRET": "b"})
+    s = load_secrets(Settings(secrets_file=None), env={"DB_PASSWORD": "a", "SESSION_SECRET": "b"})
     assert s.db_password.get_secret_value() == "a"
 
 
@@ -20,7 +20,7 @@ def test_secrets_from_file_and_env_overrides(tmp_path):
 
 def test_missing_secret_fails_fast_with_names():
     with pytest.raises(MissingSecretError, match="db_password"):
-        load_secrets(Settings(), env={})
+        load_secrets(Settings(secrets_file=None), env={})
 
 
 def test_missing_secrets_file_fails(tmp_path):
