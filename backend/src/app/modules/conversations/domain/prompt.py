@@ -93,6 +93,11 @@ def assemble_context(chunks: list[RetrievedChunk], max_tokens: int) -> list[Cont
     return selected
 
 
+def prepare_source_text(content: str) -> str:
+    """The exact text of a passage as the model will see it."""
+    return neutralize(strip_instructions(content))
+
+
 def format_sources(sources: list[ContextSource]) -> str:
     parts: list[str] = []
     for source in sources:
@@ -102,9 +107,7 @@ def format_sources(sources: list[ContextSource]) -> str:
             attrs += f' page="{chunk.page_number}"'
         if chunk.section_title:
             attrs += f' section="{_NAME_UNSAFE.sub("", chunk.section_title)[:120]}"'
-        parts.append(
-            f"<source {attrs}>\n{neutralize(strip_instructions(chunk.content))}\n</source>"
-        )
+        parts.append(f"<source {attrs}>\n{prepare_source_text(chunk.content)}\n</source>")
     return "<sources>\n" + "\n".join(parts) + "\n</sources>"
 
 

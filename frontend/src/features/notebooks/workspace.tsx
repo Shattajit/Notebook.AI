@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils";
 import type { CitationTarget } from "@/features/citations/citations";
 import { ChatPanel } from "@/features/conversations/chat-panel";
 import { DocumentViewer } from "@/features/document-viewer/document-viewer";
+import { useInspector } from "@/features/inspector/context";
+import { InspectorPanel, InspectorToggle } from "@/features/inspector/panel";
 import { isInProgress, useSources } from "@/features/sources/hooks";
 import { SourcesPanel } from "@/features/sources/sources-panel";
 import { useNotebook } from "./hooks";
@@ -50,6 +52,7 @@ function Overview({ title, description, ready, total }: { title: string; descrip
 export function NotebookWorkspace({ id }: { id: string }) {
   const notebook = useNotebook(id);
   const sources = useSources(id);
+  const inspector = useInspector();
   const [target, setTarget] = useState<{ documentId: string; citation: CitationTarget | null } | null>(null);
   const [tab, setTab] = useState<MobileTab>("main");
   const [renaming, setRenaming] = useState(false);
@@ -84,8 +87,11 @@ export function NotebookWorkspace({ id }: { id: string }) {
 
   function open(documentId: string, citation: CitationTarget | null) {
     setTarget({ documentId, citation });
+    inspector.setShowing(false);
     setTab("main");
   }
+
+  const watching = inspector.on && inspector.showing && (inspector.askRun !== null || inspector.ingestRun !== null);
 
   return (
     <div className="mx-auto flex h-[calc(100vh-3.5rem)] max-w-[1600px] flex-col">
@@ -99,6 +105,7 @@ export function NotebookWorkspace({ id }: { id: string }) {
         <Button variant="ghost" size="icon" onClick={() => setRenaming(true)} aria-label="Rename notebook">
           <Pencil className="h-4 w-4" />
         </Button>
+        <InspectorToggle />
       </div>
 
       <div role="tablist" aria-label="Workspace sections" className="grid grid-cols-3 border-b border-border lg:hidden">
@@ -130,7 +137,9 @@ export function NotebookWorkspace({ id }: { id: string }) {
           />
         </div>
         <div className={cn("min-h-0 overflow-y-auto lg:block", tab === "main" ? "block" : "hidden")}>
-          {target ? (
+          {watching ? (
+            <InspectorPanel />
+          ) : target ? (
             <DocumentViewer
               key={`${target.documentId}:${target.citation?.chunkId ?? ""}:${target.citation?.page ?? ""}`}
               documentId={target.documentId}

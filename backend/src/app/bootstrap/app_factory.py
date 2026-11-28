@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.middleware.correlation import CorrelationIdMiddleware
-from app.api.v1 import health
+from app.api.v1 import health, public_config
 from app.core.config import Secrets, Settings, database_url, get_settings, load_secrets
 from app.core.logging import configure_logging, correlation_id_var
 from app.modules.conversations import router as conversations_router
@@ -128,6 +128,7 @@ def create_app(
 
     prefix = settings.api_prefix
     app.include_router(health.router, prefix=prefix)
+    app.include_router(public_config.router, prefix=prefix)
     app.include_router(identity_router.router, prefix=prefix)
     app.include_router(notebooks_router.router, prefix=prefix)
     app.include_router(sources_router.router, prefix=prefix)

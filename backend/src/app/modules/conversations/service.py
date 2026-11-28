@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -19,6 +20,12 @@ from app.modules.conversations.domain.prompt import (
     ContextSource,
     assemble_context,
     build_messages,
+)
+from app.modules.conversations.domain.trace import (
+    citations_trace,
+    embed_question_trace,
+    prompt_trace,
+    threshold_trace,
 )
 from app.modules.conversations.models import (
     DEFAULT_TITLE,
@@ -293,8 +300,20 @@ async def run_turn(
     )
     parts: list[str] = []
     finished = False
+    inspect = settings.pipeline_inspector_enabled
     try:
+        started = time.perf_counter()
         query_vector = await embedder.embed_query(turn.question)
+        if inspect:
+            yield (
+                "trace",
+                embed_question_trace(
+                    query_vector,
+                    model=embedder.model_name,
+                    ms=round((time.perf_counter() - started) * 1000),
+                    preview_size=settings.inspector_vector_preview,
+                ),
+            )
         async with factory() as session:
             retrieval = await hybrid_retrieve(
                 session,
@@ -304,6 +323,23 @@ async def run_turn(
                 top_k=settings.retrieval_top_k,
                 candidates=settings.retrieval_candidates,
                 rrf_k=settings.retrieval_rrf_k,
+                trace_size=settings.inspector_list_size if inspect else 0,
+            )
+        if inspect and retrieval.trace:
+            yield (
+                "trace",
+                {
+                    "stage": "vector_search",
+                    "items": retrieval.trace["vector"],
+                    "candidates": retrieval.trace["candidates"],
+                },
+            )
+            yield "trace", {"stage": "keyword_search", **retrieval.trace["keyword"]}
+            yield "trace", {"stage": "fusion", **retrieval.trace["fusion"]}
+        if inspect:
+            yield (
+                "trace",
+                threshold_trace(retrieval.best_similarity, settings.retrieval_min_similarity),
             )
 
         if not retrieval.chunks or retrieval.best_similarity < settings.retrieval_min_similarity:
@@ -325,7 +361,23 @@ async def run_turn(
 
         sources = assemble_context(retrieval.chunks, settings.context_max_tokens)
         messages = build_messages(turn.question, sources, turn.history)
+        if inspect:
+            yield (
+                "trace",
+                prompt_trace(
+                    messages,
+                    sources,
+                    history_count=len(turn.history),
+                    context_max_tokens=settings.context_max_tokens,
+                    num_ctx=settings.llm_num_ctx,
+                    model=settings.llm_model,
+                ),
+            )
+        generation_started = time.perf_counter()
         async for piece in llm.stream_chat(messages):
+            if inspect and not parts:
+                first_ms = round((time.perf_counter() - generation_started) * 1000)
+                yield "trace", {"stage": "first_token", "ms": first_ms}
             parts.append(piece)
             yield "message.delta", {"text": piece}
 
@@ -333,6 +385,10 @@ async def run_turn(
         if not raw:
             raise LLMError("The language model returned an empty answer")
         resolved = resolve_markers(raw, len(sources))
+        if inspect:
+            done_ms = round((time.perf_counter() - generation_started) * 1000)
+            yield "trace", {"stage": "generation_done", "ms": done_ms, "characters": len(raw)}
+            yield "trace", citations_trace(raw, resolved, sources)
         rows = await _finish_message(
             factory,
             turn.assistant_message_id,

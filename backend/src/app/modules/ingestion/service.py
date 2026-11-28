@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings
 from app.modules.ingestion.domain.chunking import ChunkingConfig, chunk_blocks
 from app.modules.ingestion.domain.extraction import ExtractionError, extract
+from app.modules.ingestion.domain.trace import build_ingestion_trace
 from app.modules.ingestion.models import JobStatus, ProcessingJob
 from app.modules.knowledge.domain.ports import EmbeddingError, EmbeddingProvider
 from app.modules.knowledge.infrastructure import validate_vectors
@@ -51,6 +53,7 @@ async def enqueue(session: AsyncSession, document: Document, max_attempts: int) 
         job.last_error = None
     document.processing_status = DocumentStatus.QUEUED.value
     document.processing_error = None
+    document.processing_trace = None
 
 
 _CLAIM_SQL = text(
@@ -134,14 +137,23 @@ async def process_job(
             notebook_id = document.notebook_id
             await session.commit()
 
+        timings: dict[str, int] = {}
+        mark = time.perf_counter()
+
+        def lap(name: str) -> None:
+            nonlocal mark
+            now = time.perf_counter()
+            timings[name] = round((now - mark) * 1000)
+            mark = now
+
         data = await storage.read(storage_key)
         extracted = await asyncio.to_thread(
             extract, data, extension.lower(), max_pdf_pages=settings.max_pdf_pages
         )
-        chunks = chunk_blocks(
-            extracted.blocks,
-            ChunkingConfig(settings.chunk_max_tokens, settings.chunk_overlap_tokens),
-        )
+        lap("extract")
+        chunk_config = ChunkingConfig(settings.chunk_max_tokens, settings.chunk_overlap_tokens)
+        chunks = chunk_blocks(extracted.blocks, chunk_config)
+        lap("chunk")
         if not chunks:
             raise ExtractionError("The document contains no text")
 
@@ -150,6 +162,7 @@ async def process_job(
             batch = [c.content for c in chunks[start : start + settings.embedding_batch_size]]
             vectors.extend(await embedder.embed_documents(batch))
         validate_vectors(vectors, settings.embedding_dimensions, len(chunks))
+        lap("embed")
 
         async with factory() as session:
             document = await session.get(Document, job.document_id)
@@ -178,6 +191,22 @@ async def process_job(
             document.processing_status = DocumentStatus.COMPLETED.value
             document.processing_error = None
             document.page_count = extracted.page_count
+            if settings.pipeline_inspector_enabled:
+                lap("store")
+                document.processing_trace = build_ingestion_trace(
+                    page_count=extracted.page_count,
+                    block_count=len(extracted.blocks),
+                    characters=sum(len(b.text) for b in extracted.blocks),
+                    chunks=chunks,
+                    vectors=vectors,
+                    chunking=chunk_config,
+                    embedding_model=embedder.model_name,
+                    embedding_dimensions=settings.embedding_dimensions,
+                    batch_size=settings.embedding_batch_size,
+                    timings_ms=timings,
+                    max_chunks=settings.inspector_max_chunks,
+                    preview_size=settings.inspector_vector_preview,
+                )
             db_job.status = JobStatus.COMPLETED.value
             db_job.locked_at = None
             db_job.locked_by = None

@@ -3,11 +3,16 @@
 import { useParams } from "next/navigation";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { InspectorProvider } from "@/features/inspector/context";
 import { NotebookWorkspace } from "@/features/notebooks/workspace";
 
 function Workspace() {
   const params = useParams<{ id: string }>();
-  return <NotebookWorkspace id={params.id} />;
+  return (
+    <InspectorProvider>
+      <NotebookWorkspace id={params.id} />
+    </InspectorProvider>
+  );
 }
 
 export default function NotebookPage() {

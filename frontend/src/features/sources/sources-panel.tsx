@@ -9,6 +9,7 @@ import {
   RotateCw,
   Trash2,
   Upload,
+  Workflow,
   X,
 } from "lucide-react";
 import { useRef, useState } from "react";
@@ -17,6 +18,7 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { config } from "@/config/env";
+import { useInspector } from "@/features/inspector/context";
 import { describeError } from "@/lib/api/client";
 import { cn, formatBytes } from "@/lib/utils";
 import type { SourceDocument } from "@/types/api";
@@ -68,6 +70,7 @@ interface Props {
 
 export function SourcesPanel({ notebookId, selectedId, onOpen, onRemoved }: Props) {
   const toast = useToast();
+  const inspector = useInspector();
   const qc = useQueryClient();
   const sources = useSources(notebookId);
   const remove = useDeleteSource(notebookId);
@@ -92,7 +95,8 @@ export function SourcesPanel({ notebookId, selectedId, onOpen, onRemoved }: Prop
       const key = ++counter.current;
       setUploads((cur) => [...cur, { key, name: file.name, progress: 0 }]);
       try {
-        await uploadSource(notebookId, file, (p) => patchUpload(key, { progress: p }));
+        const created = await uploadSource(notebookId, file, (p) => patchUpload(key, { progress: p }));
+        if (inspector.on) inspector.startIngest(created.id, created.filename);
         setUploads((cur) => cur.filter((u) => u.key !== key));
         await refreshSources(qc, notebookId);
       } catch (error) {
@@ -252,6 +256,18 @@ export function SourcesPanel({ notebookId, selectedId, onOpen, onRemoved }: Prop
                       )}
                     </div>
                     <div className="flex shrink-0">
+                      {inspector.on && ready && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7"
+                          onClick={() => inspector.startIngest(doc.id, doc.filename)}
+                          aria-label={`Watch how ${doc.filename} was processed`}
+                          title="Watch how this file was processed"
+                        >
+                          <Workflow className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                       {doc.processing_status === "FAILED" && (
                         <Button
                           variant="ghost"

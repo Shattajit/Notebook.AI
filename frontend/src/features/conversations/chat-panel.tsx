@@ -12,6 +12,7 @@ import {
   renderWithCitations,
   type CitationTarget,
 } from "@/features/citations/citations";
+import { useInspector } from "@/features/inspector/context";
 import { ApiError, describeError } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import type { Citation, Conversation, Message } from "@/types/api";
@@ -35,6 +36,8 @@ interface PendingTurn {
   question: string;
   text: string;
   citations: Citation[];
+  /** Server ids of this turn's messages, hidden from the saved history while it streams. */
+  hide: string[];
 }
 
 function Bubble({ role, children }: { role: "user" | "assistant"; children: React.ReactNode }) {
@@ -85,6 +88,7 @@ interface Props {
 export function ChatPanel({ notebookId, canAsk, sourcesProcessing, onOpenCitation }: Props) {
   const qc = useQueryClient();
   const toast = useToast();
+  const inspector = useInspector();
   const conversations = useConversations(notebookId);
   const createConversation = useCreateConversation(notebookId);
   const deleteConversation = useDeleteConversation(notebookId);
@@ -111,7 +115,9 @@ export function ChatPanel({ notebookId, canAsk, sourcesProcessing, onOpenCitatio
     // Lock the composer immediately (before any network call) so a quick double-press
     // cannot create two conversations or send the question twice.
     setDraft("");
-    setPending({ question: text, text: "", citations: [] });
+    setPending({ question: text, text: "", citations: [], hide: [] });
+    const watching = inspector.on;
+    if (watching) inspector.startAsk(text);
     let conversationId = activeId;
     try {
       if (!conversationId) {
@@ -134,10 +140,18 @@ export function ChatPanel({ notebookId, canAsk, sourcesProcessing, onOpenCitatio
         conversationId,
         text,
         {
-          onDelta: (delta) => setPending((p) => (p ? { ...p, text: p.text + delta } : p)),
+          onStarted: (ids) =>
+            setPending((p) => (p ? { ...p, hide: [ids.message_id, ids.user_message_id] } : p)),
+          onDelta: (delta) => {
+            setPending((p) => (p ? { ...p, text: p.text + delta } : p));
+            if (watching) inspector.appendAnswer(delta);
+          },
           onCitation: (c) => setPending((p) => (p ? { ...p, citations: [...p.citations, c] } : p)),
           onCompleted: () => undefined,
           onError: (e) => toast.error(e.message),
+          onTrace: (event) => {
+            if (watching) inspector.pushTrace(event);
+          },
         },
         controller.signal,
       );
@@ -151,6 +165,7 @@ export function ChatPanel({ notebookId, canAsk, sourcesProcessing, onOpenCitatio
       }
     } finally {
       abortRef.current = null;
+      if (watching) inspector.finishAsk();
       if (stoppedByUser) await new Promise((r) => setTimeout(r, 400)); // let the server record the interruption
       await Promise.all([
         qc.invalidateQueries({ queryKey: messagesKey(conversationId) }),
@@ -172,7 +187,11 @@ export function ChatPanel({ notebookId, canAsk, sourcesProcessing, onOpenCitatio
     }
   }
 
-  const history = messages.data ?? [];
+  // While an answer streams, the pending bubbles already show this turn; the saved copies
+  // (the user message and the empty "streaming" placeholder) would appear twice.
+  const history = (messages.data ?? []).filter(
+    (m) => !pending || (m.status !== "streaming" && !pending.hide.includes(m.id)),
+  );
   const showEmpty = history.length === 0 && !pending;
   const composerDisabled = streaming || !canAsk;
 

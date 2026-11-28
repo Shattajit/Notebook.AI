@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -21,3 +22,4 @@ class RetrievedChunk:
 class RetrievalResult:
     chunks: list[RetrievedChunk]
     best_similarity: float
+    trace: dict[str, Any] | None = None  # filled only for the pipeline inspector

@@ -1,5 +1,6 @@
 import { api, toApiError } from "@/lib/api/client";
 import { readSse } from "@/lib/sse";
+import type { TraceEvent } from "@/features/inspector/types";
 import type { Citation } from "@/types/api";
 
 export interface StreamHandlers {
@@ -8,6 +9,8 @@ export interface StreamHandlers {
   onCitation: (citation: Citation) => void;
   onCompleted: (final: { message_id: string; content: string; citations: Citation[] }) => void;
   onError: (error: { code: string; message: string }) => void;
+  /** Pipeline-inspector detail; only sent when the backend flag is on. */
+  onTrace?: (event: TraceEvent) => void;
 }
 
 /**
@@ -46,6 +49,9 @@ export async function streamAnswer(
         break;
       case "message.error":
         handlers.onError(payload);
+        break;
+      case "trace":
+        handlers.onTrace?.(payload);
         break;
     }
   }

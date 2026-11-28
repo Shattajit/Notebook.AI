@@ -34,6 +34,7 @@ async def test_streamed_answer_has_ordered_events_and_verifiable_citations(
     status, events = await ask(client, conv["id"], "What causes ocean tides?")
     assert status == 200
     names = [n for n, _ in events]
+    assert "trace" not in names  # the pipeline inspector is off unless configured
     assert names[0] == "message.started"
     assert names[-1] == "message.completed"
     assert "message.delta" in names and "citation" in names

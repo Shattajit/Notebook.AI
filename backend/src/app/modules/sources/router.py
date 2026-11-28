@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, File, Request, Response, UploadFile, status
@@ -15,7 +16,7 @@ from app.modules.sources.schemas import (
     PreviewChunk,
 )
 from app.shared.infrastructure.deps import SessionDep, SettingsDep
-from app.shared.kernel.errors import PayloadTooLargeError
+from app.shared.kernel.errors import NotFoundError, PayloadTooLargeError
 
 router = APIRouter(tags=["sources"])
 
@@ -72,6 +73,17 @@ async def get_source_status(source_id: uuid.UUID, user: CurrentUser, session: Se
         processing_error=document.processing_error,
         attempts=await service.job_attempts(session, document.id),
     )
+
+
+@router.get("/sources/{source_id}/trace")
+async def get_source_trace(
+    source_id: uuid.UUID, user: CurrentUser, session: SessionDep, settings: SettingsDep
+) -> dict[str, Any]:
+    """What ingestion actually did to this file (pipeline inspector; 404 when disabled)."""
+    document = await service.get_owned_document(session, source_id, user.id)
+    if not settings.pipeline_inspector_enabled or document.processing_trace is None:
+        raise NotFoundError("No processing trace is available for this source")
+    return document.processing_trace
 
 
 @router.post("/sources/{source_id}/retry", response_model=DocumentOut)

@@ -24,6 +24,7 @@ x-backend: &backend
     EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-384}
     TRUST_FORWARDED_FOR: "true" # the API is reached through the Next.js proxy
     AUTH_RATE_LIMIT_ATTEMPTS: ${AUTH_RATE_LIMIT_ATTEMPTS:-10}
+    PIPELINE_INSPECTOR_ENABLED: ${PIPELINE_INSPECTOR_ENABLED:-false} # teaching view of the RAG pipeline
   volumes:
     - ${SECRETS_DIR:?set SECRETS_DIR to the folder holding secrets.json and db_password}:/run/secrets:ro
     - storage:/data/storage

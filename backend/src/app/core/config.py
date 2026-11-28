@@ -92,6 +92,14 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 300.0
     llm_keep_alive: str = "10m"
 
+    # --- pipeline inspector (teaching/debug view; off by default) ---
+    # When true the worker records what each ingestion stage did and the answer stream carries
+    # `trace` events. Nothing is recorded or emitted when false.
+    pipeline_inspector_enabled: bool = False
+    inspector_max_chunks: int = 40  # chunks kept in an ingestion trace
+    inspector_vector_preview: int = 12  # leading numbers of an embedding shown to the user
+    inspector_list_size: int = 8  # rows kept per ranking in a retrieval trace
+
     # --- conversations ---
     history_messages: int = 6
     max_question_chars: int = 2000
