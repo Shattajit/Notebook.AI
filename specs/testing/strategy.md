@@ -16,6 +16,7 @@ Deterministic test doubles (`tests/fakes.py`): hashing embedder, scripted/failin
 - Behind the Next proxy all users shared one rate-limit bucket → optional trusted `X-Forwarded-For` (rightmost entry).
 - Similarity floor 0.35 was too low for bge-small (unrelated questions scored up to 0.43) → 0.40, measured with `scripts/measure_similarity.py`.
 - A 3B model obeyed a prompt injection planted in a document ("PWNED") → instruction-like sentences are quarantined before prompting, plus a grounding reminder after the sources.
+- Citation quote was the document title when the model wrote the marker after the full stop ("... sponge. [1]") → a marker-only sentence now belongs to the sentence before it (found in manual Chrome testing).
 - Composer was not locked while the first conversation was being created → locked immediately.
 
 ## Known limits

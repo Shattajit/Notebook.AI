@@ -33,12 +33,19 @@ def resolve_markers(answer: str, source_count: int) -> ResolvedAnswer:
     text = _MARKER.sub(keep_valid, answer)
     text = re.sub(r"[ \t]+([.,;:!?])", r"\1", re.sub(r"[ \t]{2,}", " ", text)).strip()
 
+    previous = ""
     for sentence in (s for s in _SENTENCE.split(text) if s.strip()):
+        plain = _MARKER.sub("", sentence).strip()
+        # Models often put the marker after the full stop ("... sponge. [1]"); the marker then
+        # lands in a sentence of its own and belongs to the sentence before it.
+        claimed = plain or previous
         for match in _MARKER.finditer(sentence):
             for n in (int(x) for x in re.split(r"\s*,\s*", match.group(1))):
                 if n not in numbers:
                     numbers.append(n)
-                sentences.setdefault(n, []).append(_MARKER.sub("", sentence).strip())
+                sentences.setdefault(n, []).append(claimed)
+        if plain:
+            previous = plain
     return ResolvedAnswer(text, numbers, {n: " ".join(v) for n, v in sentences.items()})
 
 

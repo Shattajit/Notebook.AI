@@ -73,6 +73,14 @@ def test_sentence_association_for_quotes():
     assert "boils" in r.sentences[1] and "melts" in r.sentences[2]
 
 
+def test_marker_after_full_stop_belongs_to_previous_sentence():
+    # Real model output style: "... sponge. [1]" puts the marker in a sentence of its own.
+    r = resolve_markers("Clean twice a year. [1]\n\nNever use a pressure washer. [1]", 1)
+    assert r.numbers == [1]
+    assert "Clean twice a year" in r.sentences[1]
+    assert "pressure washer" in r.sentences[1]
+
+
 def test_select_quote_is_verbatim_best_overlapping_sentence():
     chunk = "The sky is blue. Water boils at 100 degrees Celsius. Cats purr."
     quote = select_quote(chunk, "Water boils at 100 degrees")
