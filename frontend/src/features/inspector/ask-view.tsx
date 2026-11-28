@@ -1,30 +1,17 @@
 "use client";
 
 import { ArrowRight, Loader2 } from "lucide-react";
-import { useMemo } from "react";
-import { useInspector } from "./context";
-import { Chip, Connector, Controls, Done, Highlight, Meter, NumberStrip, Stage, STEP_MS, usePaced } from "./primitives";
+import { Chip, Done, Highlight, Meter, NumberStrip, Stage } from "./primitives";
 import type { AskRun, TraceEvent } from "./types";
 
-type Card =
+export type Card =
   | Exclude<TraceEvent, { stage: "first_token" } | { stage: "generation_done" }>
   | { stage: "generation" }
   | { stage: "refusal" };
 
-function buildCards(events: TraceEvent[]): Card[] {
-  const cards: Card[] = [];
-  for (const event of events) {
-    if (event.stage === "first_token" || event.stage === "generation_done") continue;
-    cards.push(event);
-    if (event.stage === "prompt") cards.push({ stage: "generation" });
-    if (event.stage === "threshold" && !event.passed) cards.push({ stage: "refusal" });
-  }
-  return cards;
-}
-
 const where = (document: string, page: number | null) => (page ? `${document} · page ${page}` : document);
 
-function Question({ run }: { run: AskRun }) {
+export function Question({ run }: { run: AskRun }) {
   return <p className="rounded-xl bg-accent px-3 py-2 text-sm text-accent-fg">{run.question}</p>;
 }
 
@@ -50,7 +37,7 @@ function Generation({ run }: { run: AskRun }) {
   );
 }
 
-function CardBody({ card, n, run }: { card: Card; n: number; run: AskRun }) {
+export function CardBody({ card, n, run }: { card: Card; n: number; run: AskRun }) {
   switch (card.stage) {
     case "embed_question":
       return (
@@ -281,32 +268,3 @@ function CardBody({ card, n, run }: { card: Card; n: number; run: AskRun }) {
   }
 }
 
-export function AskView() {
-  const { askRun, speed, replayKey } = useInspector();
-  const cards = useMemo(() => (askRun ? buildCards(askRun.events) : []), [askRun]);
-  const visible = usePaced(cards.length, STEP_MS / speed, replayKey);
-  if (!askRun) return null;
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <Controls label={`Question: ${askRun.question}`} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-4" aria-live="polite">
-        <div className="mx-auto max-w-2xl">
-          {cards.length === 0 && (
-            <p role="status" className="flex items-center gap-2 text-sm text-muted">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Waiting for the first step…
-            </p>
-          )}
-          {cards.slice(0, visible).map((card, i) => (
-            <div key={`${replayKey}-${card.stage}-${i}`}>
-              {i > 0 && <Connector />}
-              <CardBody card={card} n={i + 1} run={askRun} />
-            </div>
-          ))}
-          {askRun.done && visible >= cards.length && cards.length > 0 && (
-            <p className="mt-4 text-center text-xs text-muted">That is the whole journey. Use Replay to watch it again.</p>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}

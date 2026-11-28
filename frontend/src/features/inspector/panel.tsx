@@ -3,7 +3,7 @@
 import { Workflow, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { AskView } from "./ask-view";
+import { AskTree } from "./ask-tree";
 import { useInspector } from "./context";
 import { IngestView } from "./ingest-view";
 
@@ -68,7 +68,7 @@ export function InspectorPanel() {
           <X className="h-4 w-4" />
         </Button>
       </div>
-      <div className="min-h-0 flex-1">{current === "ask" ? <AskView /> : <IngestView />}</div>
+      <div className="min-h-0 flex-1">{current === "ask" ? <AskTree /> : <IngestView />}</div>
     </div>
   );
 }

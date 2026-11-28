@@ -135,6 +135,19 @@ body {
     opacity: 0;
   }
 }
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.anim-draw {
+  stroke-dasharray: 1;
+  animation: draw 0.7s ease-out both;
+  animation-delay: var(--d, 0ms);
+}
 .anim-stage {
   animation: stage-in 0.5s ease-out both;
 }

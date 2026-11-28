@@ -32,6 +32,9 @@ npm run dev            # http://localhost:3000
 ```
 (Or run it in Docker too: `docker compose --profile full up -d --build`.)
 
+## Watch how it works (pipeline inspector)
+Set `PIPELINE_INSPECTOR_ENABLED=true` (in the git-ignored root `.env`, then `docker compose up -d`). A "How it works" switch appears in the notebook header. With it on, uploading a file draws a tree of what the worker did (read, chunks, numbers, database), and every question draws a tree of the answer pipeline (numbers, two searches, merge, evidence check, prompt, AI, citations). Click any box to see its real data. It is off by default and records nothing when off.
+
 ## Switching models (no code changes)
 Edit the environment, restart `api` and `worker`:
 - LLM: `LLM_MODEL=qwen2.5:3b` (then `ollama pull qwen2.5:3b`).
